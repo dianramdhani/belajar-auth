@@ -1,0 +1,25 @@
+{
+  "name": "belajar-auth",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"yarn workspace fe dev\" \"yarn workspace be dev\"",
+    "dev:fe": "yarn workspace fe dev",
+    "dev:be": "yarn workspace be dev",
+    "build": "yarn workspaces run build",
+    "commit": "cz"
+  },
+  "config": {
+    "commitizen": {
+      "path": "./node_modules/cz-conventional-changelog"
+    }
+  },
+  "devDependencies": {
+    "commitizen": "^4.3.1",
+    "concurrently": "^8.2.2",
+    "cz-conventional-changelog": "^3.3.0"
+  }
+}
