@@ -450,20 +450,24 @@ export const authStore = create<AuthState>((set) => ({
 
 ## 5. Roadmap & Peluncuran Bertahap
 
-### Phase 1: MVP (v1.0)
-- [ ] Setup project dengan Vite + TypeScript
-- [ ] Install dan configure shadcn/ui
-- [ ] Setup React Router dengan data mode
-- [ ] Implementasi auth store (Zustand)
-- [ ] Implementasi axios interceptors
-- [ ] Public pages: Home, Article Detail, Category, Login
-- [ ] Reader dashboard: Bookmarks, Reading History
-- [ ] Journalist dashboard: Create/Edit articles, My Articles
-- [ ] Editor dashboard: Review Queue, Manage Categories
-- [ ] Protected routes dengan loaders
-- [ ] Permission-based component rendering
+### Phase 1: MVP (v1.0) ✅ COMPLETED
+
+- [x] Setup project dengan Vite + TypeScript
+- [x] Install dan configure shadcn/ui
+- [x] Setup React Router dengan data mode
+- [x] Implementasi auth store (Zustand)
+- [x] Implementasi axios interceptors
+- [x] Public pages: Home, Article Detail, Category, Login
+- [x] Reader dashboard: Bookmarks, Reading History
+- [x] Journalist dashboard: Create/Edit articles, My Articles
+- [x] Editor dashboard: Review Queue, Manage Categories
+- [x] Protected routes dengan loaders
+- [x] Permission-based component rendering
+
+**Status:** ✅ Selesai - Build berhasil tanpa error, commit ke git pada 2026-03-01
 
 ### Phase 2: Enhancement (v1.1)
+
 - [ ] Komentar pada artikel
 - [ ] Dark mode toggle
 - [ ] Notifikasi toast untuk actions
@@ -471,6 +475,7 @@ export const authStore = create<AuthState>((set) => ({
 - [ ] Error boundaries
 
 ### Phase 3: Advanced (v1.2)
+
 - [ ] Real-time notifications (WebSocket)
 - [ ] Advanced analytics dashboard
 - [ ] Bulk actions untuk Editor
