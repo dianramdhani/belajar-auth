@@ -6,10 +6,13 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "concurrently \"yarn workspace fe dev\" \"yarn workspace be dev\"",
-    "dev:fe": "yarn workspace fe dev",
-    "dev:be": "yarn workspace be dev",
+    "dev": "concurrently \"yarn workspace belajar-auth-fe dev\" \"yarn workspace belajar-auth-be dev\"",
+    "dev:fe": "yarn workspace belajar-auth-fe dev",
+    "dev:be": "yarn workspace belajar-auth-be dev",
     "build": "yarn workspaces run build",
+    "build:fe": "yarn workspace belajar-auth-fe build",
+    "build:be": "yarn workspace belajar-auth-be build",
+    "lint:fe": "yarn workspace belajar-auth-fe lint",
     "commit": "cz"
   },
   "config": {
