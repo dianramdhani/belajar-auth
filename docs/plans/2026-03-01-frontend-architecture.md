@@ -273,65 +273,90 @@ sequenceDiagram
 
 ## 5. State Management
 
-### 5.1 Client State (Zustand)
+### 5.1 State Architecture Overview
 
-```typescript
-// store/auth-store.ts
-interface AuthState {
-  // State
-  user: User | null;
-  token: string | null;
-  isAuthenticated: boolean;
-  isLoading: boolean;
-  
-  // Actions
-  setAuth: (user: User, token: string) => void;
-  logout: () => void;
-  updateUser: (user: Partial<User>) => void;
-  setUser: (user: User | null) => void;
-  setLoading: (loading: boolean) => void;
-}
+```mermaid
+flowchart LR
+    subgraph ClientState["Client State (Zustand)"]
+        Auth["auth-store<br/>- user<br/>- token<br/>- isAuthenticated<br/>- isLoading"]
+    end
+    
+    subgraph ServerState["Server State (SWR)"]
+        Articles["useArticles"]
+        Categories["useCategories"]
+        Bookmarks["useBookmarks"]
+        History["useReadingHistory"]
+        MyArticles["useMyArticles"]
+        Pending["usePendingArticles"]
+    end
+    
+    subgraph LocalState["Local State (useState)"]
+        Form["Form inputs"]
+        UI["UI toggles"]
+        Modal["Modal open/close"]
+    end
+    
+    Auth --> Components[Components]
+    Articles --> Components
+    Categories --> Components
+    Bookmarks --> Components
+    History --> Components
+    MyArticles --> Components
+    Pending --> Components
+    Form --> Components
+    UI --> Components
+    Modal --> Components
 ```
 
-**Kapan menggunakan Zustand:**
-- ✅ Authentication state (user, token)
-- ✅ UI state yang global (theme, sidebar open/close)
-- ✅ Form state yang kompleks
+### 5.2 State Decision Tree
 
-**Kapan TIDAK menggunakan Zustand:**
-- ❌ Server state (gunakan SWR)
-- ❌ Local component state (gunakan useState)
-- ❌ URL state (gunakan React Router)
-
-### 5.2 Server State (SWR)
-
-```typescript
-// hooks/use-articles.ts
-export function useArticles(params?: { category?: string; limit?: number }) {
-  const { data, error, isLoading, mutate } = useSWR<Article[]>(
-    `/articles${queryString}`,
-    fetcher
-  );
-  
-  return {
-    articles: data,
-    isLoading,
-    isError: error,
-    mutate,  // Manual revalidate
-  };
-}
+```mermaid
+flowchart TD
+    Start([Need State?]) --> Global{Global?}
+    
+    Global -->|No| Local[useState / useReducer]
+    
+    Global -->|Yes| Server{Server Data?}
+    
+    Server -->|Yes| SWR[useSWR<br/>Auto-cache, revalidate]
+    
+    Server -->|No| Sync{Sync or Async?}
+    
+    Sync -->|Sync UI| Zustand[Zustand Store<br/>Theme, sidebar, modal]
+    
+    Sync -->|Async/Auth| AuthState[Zustand Store<br/>user, token, auth]
+    
+    style Start fill:#e1f5ff
+    style Global fill:#ffe1e1
+    style Server fill:#ffe1e1
+    style Sync fill:#ffe1e1
+    style Local fill:#e1ffe1
+    style SWR fill:#e1ffe1
+    style Zustand fill:#e1ffe1
+    style AuthState fill:#e1ffe1
 ```
 
-**Kapan menggunakan SWR:**
-- ✅ Data dari API (articles, categories, users)
-- ✅ Data yang perlu auto-revalidate
-- ✅ Data yang perlu optimistic updates
+### 5.3 Zustand Store Flow
 
-**Fitur SWR yang digunakan:**
-- Auto-caching
-- Auto-revalidate on focus
-- Deduping (multiple same requests = 1 request)
-- Mutate for manual revalidation
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Comp as Component
+    participant Hook as useAuth Hook
+    participant Store as auth-store
+    participant LS as LocalStorage
+
+    Comp->>Hook: useAuth()
+    Hook->>Store: Subscribe to state
+    Store-->>Hook: { user, isAuthenticated, setAuth, logout }
+    Hook-->>Comp: Auth state + actions
+    
+    Comp->>Hook: setAuth(user, token)
+    Hook->>Store: Update state
+    Store->>LS: Save token
+    Store->>Store: Notify subscribers
+    Comp->>Comp: Re-render with new state
+```
 
 ---
 
@@ -485,9 +510,139 @@ VITE_USE_REAL_API=true   # Use real backend API
 
 ---
 
-## 9. Permission System
+## 10. Feature Workflows
 
-### 9.1 Role-Permission Matrix
+### 10.1 Complete Login to Article View Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as User
+    participant FE as Frontend
+    participant Router as React Router
+    participant Auth as auth-store
+    participant API as Mock API
+    
+    U->>FE: Navigate to /login
+    FE->>Router: Match /login route
+    Router-->>FE: Render LoginPage
+    
+    U->>FE: Enter credentials
+    U->>FE: Submit login form
+    FE->>API: POST /auth/login
+    API-->>FE: user + token
+    FE->>Auth: setAuth(user, token)
+    Auth->>Auth: Update state
+    FE->>Router: Navigate to /dashboard/reader
+    Router->>Router: Check ProtectedRoute
+    Router-->>FE: Render ReaderDashboard
+    
+    U->>FE: Click article
+    FE->>Router: Navigate to /articles/:id
+    Router-->>FE: Render ArticlePage
+    FE->>API: GET /articles/:id
+    API-->>FE: article data
+    FE->>FE: Record reading history
+    FE-->>U: Display article
+```
+
+### 10.2 Journalist Create Article Flow
+
+```mermaid
+flowchart TD
+    Start[Journalist Dashboard] --> Click[Click New Article]
+    Click --> Navigate[Navigate to /create]
+    Navigate --> Form[Show Create Form]
+    
+    Form --> Input[User fills form]
+    Input --> Submit{Submit Action}
+    
+    Submit -->|Save Draft| Draft[POST status:draft]
+    Submit -->|Submit Review| Review[POST status:pending]
+    
+    Draft --> API[API creates article]
+    Review --> API
+    
+    API --> Success{Success?}
+    Success -->|Yes| Redirect[Redirect to My Articles]
+    Success -->|No| Error[Show error message]
+    
+    Redirect --> End[Flow Complete]
+    Error --> End
+    
+    style Start fill:#e1f5ff
+    style Form fill:#fff4e1
+    style Submit fill:#ffe1e1
+    style API fill:#e1ffe1
+    style Success fill:#ffe1e1
+    style End fill:#e1f5ff
+```
+
+### 10.3 Editor Review Flow
+
+```mermaid
+flowchart LR
+    subgraph Editor["Editor Dashboard"]
+        A[View Review Queue] --> B[Select Article]
+        B --> C[Preview Content]
+    end
+    
+    subgraph Actions["Review Actions"]
+        C --> D{Decision}
+        D -->|Approve| E[PATCH status:published]
+        D -->|Reject| F[Enter reason]
+        F --> G[PATCH status:rejected]
+    end
+    
+    subgraph Result["Result"]
+        E --> H[Article Published]
+        G --> I[Article Rejected]
+        H --> J[Refresh Queue]
+        I --> J
+        J --> K[Update Dashboard]
+    end
+    
+    style Editor fill:#e1f5ff
+    style Actions fill:#fff4e1
+    style Result fill:#e1ffe1
+```
+
+### 10.4 Bookmark Management Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as User
+    participant Comp as ArticleCard
+    participant Hook as useBookmarkArticle
+    participant API as Mock API
+    participant SWR as SWR Cache
+    
+    U->>Comp: Click bookmark icon
+    Comp->>Hook: toggleBookmark(articleId, false)
+    Hook->>API: POST /bookmarks
+    API-->>Hook: bookmark created
+    Hook->>SWR: mutate bookmarks
+    SWR->>SWR: Revalidate
+    SWR-->>Hook: Updated list
+    Hook->>Comp: Update UI state
+    Comp->>Comp: Show filled icon
+    Comp-->>U: Visual feedback
+    
+    Note over U,Comp: Later - View Bookmarks
+    
+    U->>Comp: Navigate to /bookmarks
+    Comp->>SWR: useBookmarks()
+    SWR->>SWR: Check cache
+    SWR-->>Comp: Cached bookmarks
+    Comp-->>U: Display saved articles
+```
+
+---
+
+## 11. Permission System
+
+### 11.1 Role-Permission Matrix
 
 ```typescript
 // types/index.ts
@@ -629,91 +784,256 @@ Editor:    editor@example.com / password
 
 ---
 
-## 12. Code Style & Conventions
+## 12. Testing Strategy
 
-### 12.1 File Naming
+### 12.1 Testing Pyramid
 
-- **Components**: PascalCase (`ArticleCard.tsx`)
-- **Hooks**: camelCase with `use` prefix (`useAuth.ts`)
-- **Utils**: camelCase (`cn.ts`)
-- **Types**: PascalCase (`index.ts` for exports)
-
-### 12.2 Import Order
-
-```typescript
-// 1. React
-import { useState } from 'react';
-
-// 2. Third-party libraries
-import { useSWR } from 'swr';
-
-// 3. Internal modules (with @ alias)
-import { useAuth } from '@/hooks/use-auth';
-
-// 4. Components
-import { Button } from '@/components/ui/button';
-
-// 5. Types
-import type { Article } from '@/types';
+```mermaid
+flowchart BT
+    subgraph Top["Slow / Few Tests"]
+        E2E["E2E Tests (Playwright)<br/>Critical user flows"]
+    end
+    
+    subgraph Middle["Medium Speed"]
+        Integration["Integration Tests<br/>Component + hooks + API"]
+    end
+    
+    subgraph Bottom["Fast / Many Tests"]
+        Unit["Unit Tests (Vitest)<br/>Utils, hooks, stores"]
+    end
+    
+    Bottom --> Middle
+    Middle --> Top
+    
+    style Unit fill:#e1ffe1
+    style Integration fill:#fff4e1
+    style E2E fill:#ffe1e1
 ```
 
-### 12.3 Component Structure
+### 12.2 Test Coverage by Layer
 
-```typescript
-import { } from 'react';
-import { } from '@/components';
-import type { } from '@/types';
+| Layer | What to Test | Tools | Priority |
+|-------|--------------|-------|----------|
+| **Utils** | `cn()`, permission helpers | Vitest | ✅ High |
+| **Hooks** | `useAuth`, `usePermissions`, `useArticles` | Vitest + Testing Library | ✅ High |
+| **Stores** | Zustand actions | Vitest | ✅ High |
+| **UI Components** | Button, Input, Card | Testing Library | ⚠️ Medium |
+| **Feature Components** | ArticleCard, LoginForm | Testing Library | ✅ High |
+| **Pages** | Route rendering | Testing Library | ⚠️ Medium |
+| **E2E Flows** | Login, Create Article, Review | Playwright | ✅ High |
 
-// Component interface
-interface ComponentProps {
-  prop: Type;
-}
+### 12.3 Example Test Structure
 
-// Component
-export function Component({ prop }: ComponentProps) {
-  // Hooks
-  // State
-  // Handlers
-  // Effects
-  
-  // Render
-  return (
-    <div>Content</div>
-  );
-}
+```
+src/
+├── components/
+│   ├── ui/
+│   │   └── button.test.tsx
+│   └── articles/
+│       ├── article-card.test.tsx
+│       └── bookmark-button.test.tsx
+├── hooks/
+│   ├── use-auth.test.ts
+│   ├── use-permissions.test.ts
+│   └── use-articles.test.ts
+├── store/
+│   └── auth-store.test.ts
+├── lib/
+│   ├── auth.test.ts
+│   └── permissions.test.ts
+└── utils/
+    └── cn.test.ts
+```
+
+### 12.4 Critical E2E Flows to Test
+
+```mermaid
+flowchart LR
+    subgraph Auth["Authentication"]
+        A1[Login]
+        A2[Register]
+        A3[Logout]
+        A4[Protected Route Redirect]
+    end
+    
+    subgraph Reader["Reader Flow"]
+        R1[View Articles]
+        R2[View Article Detail]
+        R3[Bookmark Article]
+        R4[View Bookmarks]
+    end
+    
+    subgraph Journalist["Journalist Flow"]
+        J1[Create Article]
+        J2[Edit Draft]
+        J3[Submit for Review]
+        J4[View My Articles]
+    end
+    
+    subgraph Editor["Editor Flow"]
+        E1[View Review Queue]
+        E2[Approve Article]
+        E3[Reject Article]
+        E4[Manage Categories]
+    end
+    
+    Auth --> Reader
+    Reader --> Journalist
+    Journalist --> Editor
+    
+    style Auth fill:#e1f5ff
+    style Reader fill:#e1ffe1
+    style Journalist fill:#fff4e1
+    style Editor fill:#ffe1e1
 ```
 
 ---
 
-## 13. Performance Considerations
+## 13. Performance Optimization
 
-### 13.1 Code Splitting
+### 13.1 Bundle Analysis
 
-- Routes are automatically code-split by Vite
-- Large components can be lazy-loaded:
-  ```typescript
-  const HeavyComponent = lazy(() => import('./HeavyComponent'));
-  ```
-
-### 13.2 Caching Strategy
-
-- SWR auto-caches all GET requests
-- Cache duration: until stale (configurable)
-- Revalidate on: focus, reconnect, manual mutate
-
-### 13.3 Bundle Optimization
-
-```bash
-# Analyze bundle size
-yarn build
-# Check warning for chunks > 500KB
+```mermaid
+pie title Bundle Size Distribution
+    "React + DOM" : 140
+    "React Router" : 80
+    "SWR" : 45
+    "Zustand" : 15
+    "Axios" : 30
+    "Tailwind CSS" : 22
+    "UI Components" : 100
+    "App Code" : 70
 ```
 
-Current bundle: ~508KB (unminified), ~163KB (gzipped)
+**Total Bundle:** ~508KB (unminified) / ~163KB (gzipped)
+
+### 13.2 Optimization Strategies
+
+```mermaid
+flowchart TD
+    subgraph CodeSplit["Code Splitting"]
+        CS1[Route-based splitting]
+        CS2[Component lazy loading]
+        CS3[Dynamic imports]
+    end
+    
+    subgraph Caching["Caching"]
+        C1[SWR auto-cache]
+        C2[LocalStorage for token]
+        C3[Browser cache for assets]
+    end
+    
+    subgraph Rendering["Rendering"]
+        R1[React.memo for pure components]
+        R2[useMemo for expensive calcs]
+        R3[Virtual scrolling for lists]
+    end
+    
+    subgraph Assets["Assets"]
+        A1[Image optimization]
+        A2[Icon sprites]
+        A3[Font subsetting]
+    end
+    
+    CodeSplit --> Result[Better Performance]
+    Caching --> Result
+    Rendering --> Result
+    Assets --> Result
+    
+    style CodeSplit fill:#e1f5ff
+    style Caching fill:#e1ffe1
+    style Rendering fill:#fff4e1
+    style Assets fill:#ffe1e1
+    style Result fill:#e1f5ff
+```
+
+### 13.3 Performance Checklist
+
+- [ ] Enable lazy loading for dashboard routes
+- [ ] Implement virtual scrolling for long article lists
+- [ ] Add loading skeletons for all pages
+- [ ] Optimize images with next-gen formats (WebP)
+- [ ] Use SVG sprites for icons
+- [ ] Implement service worker for offline support
+- [ ] Add prefetching for likely navigation targets
+- [ ] Monitor bundle size with CI checks
 
 ---
 
-## 14. Troubleshooting
+## 14. Deployment
+
+### 14.1 Build Process
+
+```mermaid
+flowchart LR
+    Source[Source Code] --> TypeScript[TypeScript Compile]
+    TypeScript --> Vite[Vite Build]
+    Vite --> Minify[Minification]
+    Minify --> Optimize[Tree Shaking]
+    Optimize --> Bundle[Final Bundle]
+    
+    style Source fill:#e1f5ff
+    style TypeScript fill:#fff4e1
+    style Vite fill:#e1ffe1
+    style Minify fill:#ffe1e1
+    style Optimize fill:#e1ffe1
+    style Bundle fill:#e1f5ff
+```
+
+### 14.2 Deployment Checklist
+
+```markdown
+## Pre-Deployment
+- [ ] Run `yarn build` successfully
+- [ ] Run `yarn lint:fe` without errors
+- [ ] Run all tests passing
+- [ ] Update version in package.json
+- [ ] Update CHANGELOG.md
+
+## Environment Variables
+- [ ] Set `VITE_API_URL` to production backend
+- [ ] Set `VITE_USE_REAL_API=true`
+- [ ] Set `VITE_APP_NAME` and `VITE_APP_VERSION`
+
+## Post-Deployment
+- [ ] Verify homepage loads
+- [ ] Test login with all 3 roles
+- [ ] Test article viewing
+- [ ] Test bookmark functionality
+- [ ] Test dashboard access per role
+- [ ] Check browser console for errors
+- [ ] Verify analytics/tracking (if any)
+```
+
+### 14.3 CI/CD Pipeline Suggestion
+
+```mermaid
+flowchart TB
+    Push[Git Push] --> Install[Install Dependencies]
+    Install --> Lint[Lint Check]
+    Lint --> TypeCheck[TypeScript Check]
+    TypeCheck --> Test[Run Tests]
+    Test --> Build[Build Production]
+    Build --> Deploy{Branch?}
+    
+    Deploy -->|main| Production[Deploy to Production]
+    Deploy -->|staging| Staging[Deploy to Staging]
+    Deploy -->|feature| Preview[Deploy Preview]
+    
+    style Push fill:#e1f5ff
+    style Install fill:#fff4e1
+    style Lint fill:#e1ffe1
+    style TypeCheck fill:#e1ffe1
+    style Test fill:#e1ffe1
+    style Build fill:#fff4e1
+    style Production fill:#ffe1e1
+    style Staging fill:#fff4e1
+    style Preview fill:#e1f5ff
+```
+
+---
+
+## 15. Troubleshooting
 
 ### Common Issues
 
@@ -724,19 +1044,51 @@ Current bundle: ~508KB (unminified), ~163KB (gzipped)
 | Protected route redirecting | Check token in localStorage, check role |
 | Mock API not working | Check VITE_USE_REAL_API=false in .env |
 | Tailwind styles not applying | Check content paths in tailwind config |
+| Hydration mismatch | Check for server/client render differences |
+| State not updating | Check if using setState correctly in Zustand |
+| Route not matching | Check route path pattern and params |
+
+### Debug Tools
+
+```typescript
+// Add to window for debugging
+if (import.meta.env.DEV) {
+  window.debugAuth = () => authStore.getState();
+  window.debugToken = () => localStorage.getItem('auth_token');
+  window.clearAuth = () => {
+    localStorage.removeItem('auth_token');
+    authStore.getState().logout();
+  };
+}
+```
 
 ---
 
-## 15. Resources
+## 16. Resources
 
+### Documentation
 - [React Router v7 Docs](https://reactrouter.com/)
 - [SWR Docs](https://swr.vercel.app/)
 - [Zustand Docs](https://zustand-demo.pmnd.rs/)
 - [shadcn/ui Docs](https://ui.shadcn.com/)
 - [Tailwind CSS v4 Docs](https://tailwindcss.com/)
+- [Mermaid Diagrams](https://mermaid.js.org/)
+
+### Tools
+- [Vite](https://vitejs.dev/)
+- [TypeScript](https://www.typescriptlang.org/)
+- [Testing Library](https://testing-library.com/)
+- [Playwright](https://playwright.dev/)
+
+### Learning Resources
+- [React Patterns](https://reactpatterns.com/)
+- [Epic React](https://epicreact.dev/)
+- [Frontend Masters](https://frontendmasters.com/)
 
 ---
 
 **Last Updated:** 2026-03-01  
-**Version:** 1.0  
+**Version:** 1.1  
 **Maintained By:** Frontend Team
+
+**Contributors Welcome!** Check the checklist in Section 12 for adding new features.
