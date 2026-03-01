@@ -114,97 +114,82 @@ packages/fe/
 
 ## 3. Architecture Diagram
 
-```
-┌──────────────────────────────────────────────────────────────┐
-│                         Browser                              │
-└──────────────────────────────────────────────────────────────┘
-                            │
-                            ▼
-┌──────────────────────────────────────────────────────────────┐
-│                    React Application                          │
-├──────────────────────────────────────────────────────────────┤
-│                                                               │
-│  ┌────────────────────────────────────────────────────────┐  │
-│  │                   Entry Point                          │  │
-│  │                   main.tsx                             │  │
-│  │         (SWR Config + Root Component)                  │  │
-│  └────────────────────────────────────────────────────────┘  │
-│                            │                                  │
-│                            ▼                                  │
-│  ┌────────────────────────────────────────────────────────┐  │
-│  │                   App.tsx                              │  │
-│  │            (RouterProvider)                            │  │
-│  └────────────────────────────────────────────────────────┘  │
-│                            │                                  │
-│                            ▼                                  │
-│  ┌────────────────────────────────────────────────────────┐  │
-│  │              React Router 7                            │  │
-│  │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐ │  │
-│  │  │   Routes     │  │   Loaders    │  │   Actions    │ │  │
-│  │  │  (index.tsx) │  │ (loaders.ts) │  │ (actions.ts) │ │  │
-│  │  └──────────────┘  └──────────────┘  └──────────────┘ │  │
-│  └────────────────────────────────────────────────────────┘  │
-│                            │                                  │
-│              ┌─────────────┴─────────────┐                   │
-│              ▼                           ▼                   │
-│  ┌─────────────────────┐     ┌─────────────────────┐        │
-│  │   Public Pages      │     │  Protected Pages    │        │
-│  │  - Home             │     │  - Reader Dashboard │        │
-│  │  - Article          │     │  - Journalist Dash  │        │
-│  │  - Category         │     │  - Editor Dashboard │        │
-│  │  - Login/Register   │     │  - Bookmarks        │        │
-│  └─────────────────────┘     └─────────────────────┘        │
-│              │                           │                   │
-│              └─────────────┬─────────────┘                   │
-│                            │                                  │
-│              ┌─────────────┴─────────────┐                   │
-│              ▼                           ▼                   │
-│  ┌─────────────────────┐     ┌─────────────────────┐        │
-│  │   Layout Components │     │    Page Components  │        │
-│  │  - Header           │     │  - Dashboard Pages  │        │
-│  │  - Footer           │     │  - Form Pages       │        │
-│  │  - MainLayout       │     │  - Detail Pages     │        │
-│  └─────────────────────┘     └─────────────────────┘        │
-│              │                           │                   │
-│              └─────────────┬─────────────┘                   │
-│                            │                                  │
-│              ┌─────────────┴─────────────┐                   │
-│              ▼                           ▼                   │
-│  ┌─────────────────────┐     ┌─────────────────────┐        │
-│  │   UI Components     │     │   Feature Components│        │
-│  │  - Button           │     │  - ArticleCard      │        │
-│  │  - Input            │     │  - ArticleList      │        │
-│  │  - Card             │     │  - BookmarkButton   │        │
-│  │  - DropdownMenu     │     │  - LoginForm        │        │
-│  └─────────────────────┘     └─────────────────────┘        │
-│                                                               │
-│  ┌────────────────────────────────────────────────────────┐  │
-│  │              State Management Layer                    │  │
-│  │  ┌──────────────────┐     ┌──────────────────┐        │  │
-│  │  │  Client State    │     │   Server State   │        │  │
-│  │  │   (Zustand)      │     │     (SWR)        │        │  │
-│  │  │  - auth-store    │     │  - useArticles   │        │  │
-│  │  │  - user          │     │  - useCategories │        │  │
-│  │  │  - token         │     │  - useBookmarks  │        │  │
-│  │  └──────────────────┘     └──────────────────┘        │  │
-│  └────────────────────────────────────────────────────────┘  │
-│                            │                                  │
-│              ┌─────────────┴─────────────┐                   │
-│              ▼                           ▼                   │
-│  ┌─────────────────────┐     ┌─────────────────────┐        │
-│  │   Custom Hooks      │     │    API Layer        │        │
-│  │  - useAuth          │     │  - axios.ts         │        │
-│  │  - usePermissions   │     │  - auth.ts          │        │
-│  │  - useArticles      │     │  - mock-api.ts      │        │
-│  └─────────────────────┘     └─────────────────────┘        │
-│                                                               │
-└──────────────────────────────────────────────────────────────┘
-                            │
-                            ▼
-┌──────────────────────────────────────────────────────────────┐
-│                    Mock API / Backend                        │
-│              (Switch with VITE_USE_REAL_API)                 │
-└──────────────────────────────────────────────────────────────┘
+### 3.1 High-Level Architecture
+
+```mermaid
+flowchart TB
+    subgraph Browser["Browser"]
+        subgraph React["React Application"]
+            Entry["main.tsx<br/>Entry Point + SWR Config"]
+            App["App.tsx<br/>RouterProvider"]
+            
+            subgraph Router["React Router 7"]
+                Routes["Routes<br/>index.tsx"]
+                Loaders["Loaders<br/>loaders.ts"]
+                Actions["Actions<br/>actions.ts"]
+            end
+            
+            subgraph Pages["Pages"]
+                Public["Public Pages<br/>- Home<br/>- Article<br/>- Category<br/>- Login/Register"]
+                Protected["Protected Pages<br/>- Reader Dashboard<br/>- Journalist Dashboard<br/>- Editor Dashboard"]
+            end
+            
+            subgraph Layout["Layout Components"]
+                Header["Header"]
+                Footer["Footer"]
+                MainLayout["MainLayout"]
+            end
+            
+            subgraph Components["Components"]
+                UI["UI Components<br/>- Button<br/>- Input<br/>- Card<br/>- DropdownMenu"]
+                Feature["Feature Components<br/>- ArticleCard<br/>- ArticleList<br/>- BookmarkButton<br/>- LoginForm"]
+            end
+            
+            subgraph State["State Management"]
+                Client["Client State<br/>Zustand<br/>- auth-store"]
+                Server["Server State<br/>SWR<br/>- useArticles<br/>- useCategories<br/>- useBookmarks"]
+            end
+            
+            subgraph Hooks["Custom Hooks"]
+                UseAuth["useAuth"]
+                UsePerm["usePermissions"]
+                UseArt["useArticles"]
+            end
+            
+            subgraph API["API Layer"]
+                Axios["axios.ts"]
+                Auth["auth.ts"]
+                Mock["mock-api.ts"]
+            end
+        end
+        
+        Storage["LocalStorage<br/>- Token"]
+    end
+    
+    subgraph External["External"]
+        MockAPI["Mock API / Backend<br/>VITE_USE_REAL_API switch"]
+    end
+    
+    Entry --> App
+    App --> Router
+    Routes --> Loaders
+    Routes --> Actions
+    Router --> Public
+    Router --> Protected
+    Public --> Layout
+    Protected --> Layout
+    Layout --> Components
+    Components --> UI
+    Components --> Feature
+    Public --> State
+    Protected --> State
+    State --> Client
+    State --> Server
+    Client --> Hooks
+    Server --> Hooks
+    Hooks --> API
+    API --> MockAPI
+    Client -.-> Storage
 ```
 
 ---
@@ -213,98 +198,75 @@ packages/fe/
 
 ### 4.1 Authentication Flow
 
-```
-┌─────────┐     ┌──────────┐     ┌──────────┐     ┌──────────┐
-│  User   │     │   Form   │     │  auth.ts │     │  Store   │
-└────┬────┘     └────┬─────┘     └────┬─────┘     └────┬─────┘
-     │               │                │                │
-     │ 1. Input      │                │                │
-     │ credentials   │                │                │
-     ├──────────────>│                │                │
-     │               │                │                │
-     │               │ 2. Call login()│                │
-     │               ├───────────────>│                │
-     │               │                │                │
-     │               │                │ 3. Mock/Real   │
-     │               │                │ API Call       │
-     │               │                ├───────────────>│
-     │               │                │                │
-     │               │                │ 4. Return      │
-     │               │                │ user + token   │
-     │               │<───────────────┤                │
-     │               │                │                │
-     │               │ 5. setAuth()   │                │
-     │               ├────────────────────────────────>│
-     │               │                │                │
-     │               │ 6. Redirect    │                │
-     │<──────────────┤                │                │
-     │               │                │                │
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as User
+    participant FE as Frontend
+    participant AUTH as auth.ts
+    participant API as Mock/Real API
+    participant STORE as auth-store
+    participant LS as LocalStorage
+
+    U->>FE: Input credentials
+    U->>FE: Click "Sign In"
+    FE->>AUTH: login(credentials)
+    API->>API: Validate credentials
+    AUTH->>API: POST /auth/login
+    API-->>AUTH: user + token
+    AUTH->>STORE: setAuth(user, token)
+    STORE->>LS: Save token
+    STORE-->>FE: Auth updated
+    FE->>FE: Check user role
+    FE->>FE: Redirect to dashboard
+    FE-->>U: Show dashboard
 ```
 
 ### 4.2 Article Fetching Flow (SWR)
 
-```
-┌─────────┐     ┌──────────┐     ┌──────────┐     ┌──────────┐
-│  Page   │     │useArticles│    │ mock-api │     │  Cache   │
-└────┬────┘     └────┬─────┘     └────┬─────┘     └────┬─────┘
-     │               │                │                │
-     │ 1. Mount      │                │                │
-     ├──────────────>│                │                │
-     │               │                │                │
-     │               │ 2. Check cache │                │
-     │               ├────────────────────────────────>│
-     │               │                │                │
-     │               │ 3. Cache miss  │                │
-     │               │                │                │
-     │               │ 4. fetcher()   │                │
-     │               ├───────────────>│                │
-     │               │                │                │
-     │               │                │ 5. Get data    │
-     │               │                ├───────────────>│
-     │               │                │                │
-     │               │                │ 6. Return      │
-     │               │<───────────────┤                │
-     │               │                │                │
-     │               │ 7. Update cache│                │
-     │               ├────────────────────────────────>│
-     │               │                │                │
-     │               │ 8. Return data │                │
-     │<──────────────┤                │                │
-     │               │                │                │
-     │ 9. Render     │                │                │
-     │ articles      │                │                │
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Page as Page Component
+    participant Hook as useArticles Hook
+    participant SWR as SWR Cache
+    participant Fetcher as fetcher
+    participant API as Mock/Real API
+
+    Page->>Hook: useArticles(params)
+    Hook->>SWR: Check cache
+    SWR-->>Hook: Cache miss
+    Hook->>Fetcher: Trigger fetch
+    Fetcher->>API: GET /articles
+    API-->>Fetcher: articles data
+    Fetcher->>SWR: Update cache
+    SWR-->>Hook: Return data
+    Hook-->>Page: { articles, isLoading }
+    Page->>Page: Render articles
 ```
 
 ### 4.3 Permission Check Flow
 
-```
-┌─────────┐     ┌──────────────┐     ┌─────────────┐     ┌──────────┐
-│Component│     │usePermissions│     │permissions.ts│    │  Store   │
-└────┬────┘     └──────┬───────┘     └──────┬──────┘     └────┬─────┘
-     │                 │                    │                 │
-     │ 1. Mount        │                    │                 │
-     ├────────────────>│                    │                 │
-     │                 │                    │                 │
-     │                 │ 2. Get user        │                 │
-     │                 ├────────────────────────────────────>│
-     │                 │                    │                 │
-     │                 │ 3. Return user     │                 │
-     │                 │<────────────────────────────────────┤
-     │                 │                    │                 │
-     │                 │ 4. hasPermission() │                 │
-     │                 ├───────────────────>│                 │
-     │                 │                    │                 │
-     │                 │                    │ 5. Check matrix │
-     │                 │                    ├───────────────>│
-     │                 │                    │                 │
-     │                 │                    │ 6. Return bool  │
-     │                 │<───────────────────┤                 │
-     │                 │                    │                 │
-     │                 │ 7. Return result   │                 │
-     │<────────────────┤                    │                 │
-     │                 │                    │                 │
-     │ 8. Conditional  │                    │                 │
-     │    render       │                    │                 │
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Comp as Component
+    participant Hook as usePermissions
+    participant STORE as auth-store
+    participant Perm as permissions.ts
+    participant Matrix as PERMISSIONS
+
+    Comp->>Hook: usePermissions()
+    Hook->>STORE: Get user
+    STORE-->>Hook: user
+    Hook->>Comp: { user, hasPermission }
+    Comp->>Hook: hasPermission('edit:article')
+    Hook->>Perm: hasPermission(role, permission)
+    Perm->>Matrix: Check permission matrix
+    Matrix-->>Perm: boolean
+    Perm-->>Hook: true/false
+    Hook-->>Comp: permission result
+    Comp->>Comp: Conditional render
 ```
 
 ---
@@ -401,66 +363,83 @@ export const router = createBrowserRouter([
 
 ### 6.2 Route Protection Flow
 
-```
-┌─────────────────────────────────────────────────────────┐
-│              Route Access Attempt                        │
-└────────────────────┬────────────────────────────────────┘
-                     │
-                     ▼
-          ┌──────────────────────┐
-          │  ProtectedRoute      │
-          │  Component Renders   │
-          └─────────┬────────────┘
-                    │
-                    ▼
-          ┌──────────────────────┐
-          │ Check isAuthenticated│
-          └─────────┬────────────┘
-                    │
-         ┌──────────┴──────────┐
-         │                     │
-         ▼ No                  ▼ Yes
-┌─────────────────┐   ┌──────────────────┐
-│ Redirect to     │   │ Check allowedRoles│
-│ /login          │   └─────────┬────────┘
-└─────────────────┘             │
-                     ┌──────────┴──────────┐
-                     │                     │
-                     ▼ No                  ▼ Yes
-              ┌─────────────────┐  ┌────────────────┐
-              │ Redirect to     │  │ Render Children│
-              │ /unauthorized   │  │ (Dashboard)    │
-              └─────────────────┘  └────────────────┘
+```mermaid
+flowchart TD
+    Start([Route Access Attempt]) --> Protected[ProtectedRoute Component]
+    Protected --> CheckAuth{Check<br/>isAuthenticated?}
+    CheckAuth -->|No| RedirectLogin[Redirect to /login]
+    CheckAuth -->|Yes| CheckRole{Check<br/>allowedRoles?}
+    CheckRole -->|No Match| RedirectUnauthorized[Redirect to /unauthorized]
+    CheckRole -->|Match| Render[Render Dashboard]
+    
+    style Start fill:#e1f5ff
+    style Protected fill:#fff4e1
+    style CheckAuth fill:#ffe1e1
+    style CheckRole fill:#ffe1e1
+    style RedirectLogin fill:#ffe1e1
+    style RedirectUnauthorized fill:#ffe1e1
+    style Render fill:#e1ffe1
 ```
 
 ---
 
 ## 7. Component Hierarchy
 
-### 7.1 Page Structure
+### 7.1 Component Hierarchy
 
-```
-App
-└── RouterProvider
-    └── Route
-        ├── MainLayout
-        │   ├── Header
-        │   │   ├── Logo
-        │   │   ├── Navigation
-        │   │   └── UserMenu (Dropdown)
-        │   ├── Page Content
-        │   │   ├── HomePage
-        │   │   │   └── ArticleList
-        │   │   │       └── ArticleCard (x6)
-        │   │   ├── ArticlePage
-        │   │   │   ├── ArticleDetail
-        │   │   │   └── BookmarkButton
-        │   │   └── Dashboard Pages
-        │   │       ├── ReaderDashboard
-        │   │       ├── JournalistDashboard
-        │   │       └── EditorDashboard
-        │   └── Footer
-        └── (ProtectedRoute wrapper for dashboards)
+```mermaid
+flowchart TB
+    subgraph App["App"]
+        Router["RouterProvider"]
+        
+        subgraph Route["Route"]
+            ML["MainLayout"]
+            
+            Header["Header"]
+            subgraph HeaderParts[" "]
+                Logo["Logo"]
+                Nav["Navigation"]
+                UserMenu["UserMenu<br/>Dropdown"]
+            end
+            
+            Content["Page Content"]
+            
+            subgraph Pages["Pages"]
+                Home["HomePage"]
+                Article["ArticlePage"]
+                Dashboard["Dashboard Pages"]
+            end
+            
+            subgraph Components["Components"]
+                ArticleList["ArticleList"]
+                ArticleCard["ArticleCard"]
+                Bookmark["BookmarkButton"]
+            end
+            
+            Footer["Footer"]
+        end
+        
+        subgraph Protected["ProtectedRoute"]
+            Dashboards["Reader/Journalist/Editor<br/>Dashboard"]
+        end
+    end
+    
+    Router --> Route
+    Route --> ML
+    ML --> Header
+    Header --> Logo
+    Header --> Nav
+    Header --> UserMenu
+    ML --> Content
+    Content --> Home
+    Content --> Article
+    Content --> Dashboard
+    Home --> ArticleList
+    ArticleList --> ArticleCard
+    Article --> Bookmark
+    ML --> Footer
+    Route --> Protected
+    Protected --> Dashboards
 ```
 
 ### 7.2 Component Types
@@ -476,34 +455,24 @@ App
 
 ## 8. API Layer Architecture
 
-### 8.1 Dual API Mode
+### 8.1 Dual API Mode Architecture
 
-```
-┌─────────────────────────────────────────────────────┐
-│                  Application                         │
-└────────────────────┬────────────────────────────────┘
-                     │
-                     ▼
-          ┌──────────────────────┐
-          │   lib/auth.ts        │
-          │   lib/mock-api.ts    │
-          └─────────┬────────────┘
-                    │
-                    ▼
-          ┌──────────────────────┐
-          │ VITE_USE_REAL_API    │
-          └─────────┬────────────┘
-                    │
-         ┌──────────┴──────────┐
-         │                     │
-         ▼ false               ▼ true
-┌─────────────────┐   ┌─────────────────┐
-│   Mock API      │   │   Real API      │
-│   (mock-api.ts) │   │   (axios.ts)    │
-│   - In-memory   │   │   - HTTP calls  │
-│   - Instant     │   │   - Backend     │
-│   - Dev only    │   │   - Production  │
-└─────────────────┘   └─────────────────┘
+```mermaid
+flowchart TD
+    App[Application] --> Lib[lib/auth.ts<br/>lib/mock-api.ts]
+    Lib --> EnvCheck{VITE_USE_REAL_API}
+    
+    EnvCheck -->|false| MockAPI["Mock API<br/>mock-api.ts<br/>- In-memory storage<br/>- Instant response<br/>- Development only"]
+    EnvCheck -->|true| RealAPI["Real API<br/>axios.ts<br/>- HTTP calls<br/>- Backend server<br/>- Production"]
+    
+    MockAPI -.-> LS[LocalStorage<br/>Token]
+    RealAPI -.-> LS
+    
+    style App fill:#e1f5ff
+    style Lib fill:#fff4e1
+    style EnvCheck fill:#ffe1e1
+    style MockAPI fill:#e1ffe1
+    style RealAPI fill:#e1ffe1
 ```
 
 ### 8.2 Switching API Mode
