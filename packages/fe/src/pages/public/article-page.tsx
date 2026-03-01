@@ -1,8 +1,10 @@
+import { useEffect } from 'react';
 import { useParams } from 'react-router';
 import { Calendar, User, Eye, Clock } from 'lucide-react';
 import { useArticle } from '@/hooks/use-articles';
 import { useAuth } from '@/hooks/use-auth';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useRecordReadingHistory } from '@/hooks/use-articles';
 import { Button } from '@/components/ui/button';
 import { BookmarkButton } from '@/components/articles/bookmark-button';
 
@@ -11,6 +13,15 @@ export function ArticlePage() {
   const { article, isLoading, isError } = useArticle(id!);
   const { isAuthenticated } = useAuth();
   const { hasPermission } = usePermissions();
+  const recordReadingHistory = useRecordReadingHistory();
+
+  // Record reading history when article loads
+  useEffect(() => {
+    if (article && isAuthenticated) {
+      recordReadingHistory(article.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [article?.id, isAuthenticated]);
 
   if (isLoading) {
     return (
